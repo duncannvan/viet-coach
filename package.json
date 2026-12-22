@@ -1,0 +1,9 @@
+{
+  "name": "viet-coach",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/lesson.test.js",
+    "test:browser": "node tests/browser.cjs"
+  }
+}
