@@ -25,7 +25,7 @@ The checked-in `wrangler.jsonc` serves `public/` at the origin root and routes `
 
 For a manual deployment run `npx wrangler@4 login` and `npx wrangler@4 deploy` from the project root. For automatic deployment after merging the feature branch, use these settings.
 
-After merging to GitHub, open **Cloudflare dashboard → Workers & Pages → Create application → Import a repository** (also labeled **Connect to Git** in some dashboards). Select GitHub and authorize **duncannvan/viet-coach**. Choose Workers and configure the build as follows.
+After merging to GitHub, open **Cloudflare dashboard → Workers & Pages → Create application → GitHub**. Authorize **duncannvan/viet-coach**. Choose Workers and configure the build as follows.
 
 | Setting | Value |
 | --- | --- |
@@ -35,21 +35,21 @@ After merging to GitHub, open **Cloudflare dashboard → Workers & Pages → Cre
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
 | Builds for non-production branches | Off |
-| Environment variables and secrets | None |
+| Build variables and secrets | None. Add runtime secrets after deployment. |
 | Build system | Default Workers Builds settings |
 
-Select **Save and Deploy**. Under **Settings → Domains & Routes**, keep the workers.dev route enabled. Open the HTTPS URL shown after deployment, typically `https://vietnamese-coach.<your-subdomain>.workers.dev/`.
+Deploy the Worker. Under **Settings → Domains & Routes**, keep the workers.dev route enabled. Open the HTTPS URL shown after deployment, typically `https://vietnamese-coach.<your-subdomain>.workers.dev/`.
 
 ### Enable AI privately
 
-In **Workers & Pages → vietnamese-coach → Settings → Variables and Secrets**, add these two **Secret** values. Alternatively run `npx wrangler@4 secret put OPENAI_API_KEY` and `npx wrangler@4 secret put COACH_PASSWORD`, entering each at its prompt.
+In **Workers & Pages → vietnamese-coach → Settings → Variables and Secrets**, select **Add**, choose type **Secret**, and enter each name and value. Use **Add variable** for the second secret, then **Deploy**. Alternatively run `npx wrangler@4 secret put OPENAI_API_KEY` and `npx wrangler@4 secret put COACH_PASSWORD`, entering each at its prompt.
 
 | Secret | Value |
 | --- | --- |
 | OPENAI_API_KEY | A project key from https://platform.openai.com/api-keys for your API organization |
 | COACH_PASSWORD | A separate random ASCII password of at least 16 characters from a password manager |
 
-Keep both out of Git, chat and build variables. Only enter the coach password in the app. Never put the API key in the browser. The optional Worker variable `OPENAI_MODEL` defaults to `gpt-4.1-mini` and must support Responses structured outputs. The session uses a Secure, HttpOnly, SameSite cookie valid for 30 days. Lock this device in Preferences to clear the cookie. Rotate the coach password to invalidate all existing sessions. The lesson shell remains public.
+Keep both out of Git, chat and build variables. Only enter the coach password in the app. Never enter the API key in Vietnamese Coach or client code. Check [credit grants](https://platform.openai.com/settings/organization/billing/credit-grants) in your linked organization. Use a dedicated project key restricted to creating Responses (POST /v1/responses), and set a monthly key limit if available. The optional Worker variable `OPENAI_MODEL` defaults to `gpt-4.1-mini` and must support Responses structured outputs. The session uses a Secure, HttpOnly, SameSite cookie valid for 30 days. Lock this device in Preferences to clear the cookie. Rotate the coach password to invalidate all existing sessions. The lesson shell remains public.
 
 Increment the cache version in `public/sw.js` whenever shipping changed assets. After an update, close all open app tabs and Home Screen instances and reopen online so the new worker can activate.
 
