@@ -5,8 +5,9 @@ Ask one listening comprehension question answerable from dialogue alone, then ad
 const reply = (status, data) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 export async function generate(request, env, send = fetch) {
-  const ready =
-    !!env.OPENAI_API_KEY && env.COACH_PASSWORD?.length >= 16 && !!env.LIMIT;
+  const password = env.COACH_PASSWORD ?? env.VIET_COACH_PASSWORD;
+  const apiKey = env.OPENAI_API_KEY ?? env.OPEN_AI;
+  const ready = !!apiKey && password?.length >= 16 && !!env.LIMIT;
 
   const method = request.method;
   if (!ready)
@@ -22,22 +23,15 @@ export async function generate(request, env, send = fetch) {
     ?.slice("__Host-coach=".length);
   const expires = Number(cookie?.split(".")[0]);
   const unlocked =
-    expires > Date.now() &&
-    cookie === (await sessionValue(env.COACH_PASSWORD, expires));
+    expires > Date.now() && cookie === (await sessionValue(password, expires));
   if (method === "GET") return reply(200, { ready, unlocked });
   if (request.headers.get("Origin") !== new URL(request.url).origin)
     return reply(403, { error: "Use the coach dashboard." });
   if (method === "PUT" || method === "DELETE") {
     const enable = method === "PUT";
-    if (
-      enable &&
-      request.headers.get("Authorization") !== "Bearer " + env.COACH_PASSWORD
-    )
+    if (enable && request.headers.get("Authorization") !== "Bearer " + password)
       return reply(401, { error: "Check your coach password." });
-    const session = await sessionValue(
-      env.COACH_PASSWORD,
-      Date.now() + 2592000000,
-    );
+    const session = await sessionValue(password, Date.now() + 2592000000);
     const res = reply(200, { ready, unlocked: enable });
     res.headers.set(
       "Set-Cookie",
@@ -77,7 +71,7 @@ export async function generate(request, env, send = fetch) {
       method: "POST",
       signal: AbortSignal.timeout(55000),
       headers: {
-        Authorization: "Bearer " + env.OPENAI_API_KEY,
+        Authorization: "Bearer " + apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({

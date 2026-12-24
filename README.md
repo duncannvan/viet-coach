@@ -49,6 +49,8 @@ In **Workers & Pages → vietnamese-coach → Settings → Variables and Secrets
 | OPENAI_API_KEY | A project key from https://platform.openai.com/api-keys for your API organization |
 | COACH_PASSWORD | A separate random ASCII password of at least 16 characters from a password manager |
 
+Existing deployments can use `OPEN_AI` for `OPENAI_API_KEY` and `VIET_COACH_PASSWORD` for `COACH_PASSWORD`. If both names are set, the original name in the table takes precedence for that secret.
+
 Keep both out of Git, chat and build variables. Only enter the coach password in the app. Never enter the API key in Vietnamese Coach or client code. Check [credit grants](https://platform.openai.com/settings/organization/billing/credit-grants) in your linked organization. Use a dedicated project key restricted to creating Responses (POST /v1/responses), and set a monthly key limit if available. The optional Worker variable `OPENAI_MODEL` defaults to `gpt-4.1-mini` and must support Responses structured outputs. The session uses a Secure, HttpOnly, SameSite cookie valid for 30 days. Lock this device in Preferences to clear the cookie. Rotate the coach password to invalidate all existing sessions. The lesson shell remains public.
 
 Increment the cache version in `public/sw.js` whenever shipping changed assets. After an update, close all open app tabs and Home Screen instances and reopen online so the new worker can activate.
