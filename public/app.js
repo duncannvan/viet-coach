@@ -1,3 +1,4 @@
+import { voicePlayer, stopVoice } from "./voices.js";
 import {
   dialogue as original,
   cards as originalCards,
@@ -127,6 +128,7 @@ function question(i) {
       : `<button id="check" class="primary" ${state.answers[i] == null ? "disabled" : ""}>Check answer</button>`)
   );
 }
+const openAI = voicePlayer(dialogue);
 const synth = window.speechSynthesis;
 const voice = () =>
   synth?.getVoices().find((v) => v.localService && /^vi($|[-_])/i.test(v.lang));
@@ -135,7 +137,8 @@ let speaking = false,
   timer;
 function voiceStatus(failed = false) {
   if (!$("#fallback")) return;
-  $("#fallback").hidden = !failed && !!voice();
+  $("#fallback").hidden =
+    $("#voices").value !== "device" || (!failed && !!voice());
   $("#fallback").textContent = failed
     ? "Playback failed. Try again or use the transcript below."
     : "No local Vietnamese voice found. Install a Vietnamese voice in device settings, or try the question and use the transcript.";
@@ -143,7 +146,9 @@ function voiceStatus(failed = false) {
 function stopAudio() {
   generation++;
   clearTimeout(timer);
-  if (speaking) synth.cancel();
+  if (speaking && (!state.voiceMode || state.voiceMode === "device"))
+    synth?.cancel();
+  stopVoice();
   speaking = false;
   if ($("#play")) {
     $("#play").innerHTML = icon("play");
@@ -155,6 +160,26 @@ function stopAudio() {
 }
 function play() {
   if (speaking) return stopAudio();
+  if ($("#voices").value !== "device") {
+    speaking = true;
+    $("#play").innerHTML = icon("stop");
+    $("#play").ariaLabel = "Stop dialogue";
+    return openAI.play(
+      state.speed,
+      stopAudio,
+      () => {
+        stopAudio();
+        $("#voiceStatus").textContent =
+          "Playback failed. Try device speech or the transcript.";
+      },
+      (n) =>
+        document
+          .querySelectorAll(".wave i")
+          .forEach((el, i) =>
+            el.classList.toggle("lit", i < ((n + 1) * 96) / dialogue.length),
+          ),
+    );
+  }
   const local = voice();
   if (!local) {
     voiceStatus();
@@ -202,8 +227,26 @@ function listening() {
       `<i style="height:${Math.round(5 + 32 * Math.abs(Math.sin(i * 2.2) * Math.sin(0.245 * i)))}px"></i>`,
   ).join("");
   return `<p>Listen to the conversation, then answer the question.</p>
+  <label class="row voicePicker">Voice
+  <select id="voices">
+  <option value="device">Device · Free</option>
+  <option value="duet">OpenAI · Marin + Cedar</option>
+  <option value="reverse">OpenAI · Cedar + Marin</option>
+  <option value="marin">OpenAI · Marin</option>
+  <option value="cedar">OpenAI · Cedar</option>
+  </select></label>
+  <div id="aiVoice" hidden>
+  <p id="cost" class="hint">AI-generated speech sends Vietnamese dialogue to OpenAI. About 2.4¢ per minute of audio output plus other tokens. Saved replays are free.</p>
+  <div id="voiceUnlock" hidden>
+  <label>Coach password<input id="voicePassword" type="password" autocomplete="current-password"></label>
+  <button class="outline" id="unlockSpeech">Unlock AI</button>
+  <p class="hint">This also enables daily lessons on the dashboard unless turned off in Preferences.</p>
+  </div>
+  <button class="outline" id="makeVoice" disabled>Checking audio…</button>
+  <p id="voiceStatus" class="hint" role="status"></p>
+  </div>
   <div class="player"><button id="play" aria-label="Play dialogue">${icon("play")}</button>
-  <div class="track"><div class="wave">${bars}</div><div class="meta">${icon("sound")} Synthetic voice</div></div>
+  <div class="track"><div class="wave">${bars}</div><div class="meta">${icon("sound")} <span id="voiceLabel">Synthetic voice</span></div></div>
   <select aria-label="Playback speed">${[0.75, 1, 1.25].map((n) => `<option value="${n}" ${state.speed == n ? "selected" : ""}>${n}×</option>`).join("")}</select></div>
   <div id="fallback" hidden class="issue" role="status"></div>
   ${question(0)}
@@ -389,7 +432,11 @@ function render() {
       : [listening, reading, speakingView, writing, review][i]());
   if ($("#last")) $("#last").textContent = state.last;
   if ($("textarea")) $("textarea").value = state.draft;
-  if ($("#play")) voiceStatus();
+  if ($("#play")) {
+    $("#voices").value = state.voiceMode || "device";
+    openAI.select($("#voices").value);
+    voiceStatus();
+  }
 }
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button");
@@ -415,6 +462,10 @@ document.addEventListener("click", (event) => {
       stopAudio();
       state.english = !state.english;
       break;
+    case "makeVoice":
+      return openAI.prepare();
+    case "unlockSpeech":
+      return openAI.unlock();
     case "play":
       return play();
     case "record":
@@ -463,7 +514,11 @@ document.addEventListener("change", ({ target }) => {
   if (target.type === "checkbox") state.checks[target.value] = target.checked;
   if (target.tagName === "SELECT") {
     stopAudio();
-    state.speed = +target.value;
+    if (target.id === "voices") {
+      state.voiceMode = target.value;
+      openAI.select(target.value);
+      voiceStatus();
+    } else state.speed = +target.value;
   }
   save();
 });

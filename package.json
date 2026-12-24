@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "test": "node tests/lesson.test.js && node tests/generator.test.js",
-    "test:browser": "node tests/browser.cjs && node tests/dashboard.cjs"
+    "test:browser": "node tests/browser.cjs && node tests/dashboard.cjs && node tests/voices.cjs"
   }
 }
