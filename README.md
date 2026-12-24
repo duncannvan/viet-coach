@@ -57,6 +57,8 @@ Increment the cache version in `public/sw.js` whenever shipping changed assets. 
 
 ## Optional OpenAI dialogue voices
 
+Open **Listening → Preview voices** to compare Marin and Cedar at normal speed on “Bà ơi, dạo này bà khỏe không ạ?” without changing the lesson voice. Opening the panel and replaying a cached sample are free. Each Generate button requests one line using API credits. If Safari blocks automatic playback, tap Play after generation. The samples share the lesson audio cache.
+
 Listening defaults to free device speech. Choose Marin or Cedar individually, or alternate the two. Tap Generate to send missing Vietnamese dialogue lines through the authenticated Worker to OpenAI Realtime. If prompted, unlock using your coach password and tap Generate again. If you only want audio, first disable daily lessons in dashboard Preferences. Unlocking is shared with the lesson generator.
 
 The Worker allows 24 speech line attempts per UTC day, separate from the five lesson attempts. Each line is capped at 480 characters. Speech uses [gpt-realtime-2.1-mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini) at roughly $0.024 per minute for audio output plus other token costs at the rates checked during implementation. Rates can change. Check project permissions, usage and billing before enabling. The app makes no speech API calls on ordinary playback. Completed lines are saved per voice and text in browser Cache Storage, subject to storage availability and eviction. Replay works offline once saved. Clearing site data also deletes progress. AI voices can deviate from the transcript or regional pronunciation.

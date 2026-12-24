@@ -485,3 +485,31 @@ summary {
   margin-top: 10px;
   width: 100%;
 }
+#compareVoices {
+  margin-left: auto;
+  padding: 6px 0;
+  font-size: 14px;
+}
+#samples {
+  padding: 14px;
+  background: #e9f5ee;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+.samplePair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.samplePair button {
+  padding: 8px 4px;
+  font-size: 14px;
+}
+.samplePair [aria-pressed="true"] {
+  color: white;
+  background: var(--green);
+}
+#sampleStatus:empty {
+  margin: 0;
+}

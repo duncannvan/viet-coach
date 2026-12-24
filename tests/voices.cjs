@@ -62,6 +62,40 @@ const assert = require("node:assert/strict");
     await p.selectOption("#voices", "device");
     await p.waitForSelector("#play:enabled");
     assert.equal(calls.length, 6);
+    await p.click("#compareVoices");
+    await p.waitForSelector('button:text("Play Marin")');
+    await p.click("[data-sample=marin]");
+    await p.waitForSelector('button:text("Stop Marin")');
+    assert.equal(calls.length, 6);
+    await p.context().setOffline(false);
+    unlocked = false;
+    await p.click("[data-sample=cedar]");
+    await p.fill("#voicePassword", "dummy-test-password");
+    await p.click("#unlockSpeech");
+    await p.waitForSelector("#sampleStatus:text('Unlocked')");
+    assert.equal(calls.length, 6);
+    await p.click("[data-sample=cedar]");
+    await p.waitForSelector('button:text("Stop Cedar")');
+    assert.equal(calls.length, 7);
+    assert.equal(calls[0].text, "Bà ơi, dạo này bà khỏe không ạ?");
+    assert.deepEqual(calls[6], { text: calls[0].text, voice: "cedar" });
+    assert.equal(await p.inputValue("#voices"), "device");
+    await p.context().setOffline(true);
+    await p.reload();
+    await p.click("#compareVoices");
+    await p.waitForSelector('button:text("Play Cedar")');
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    for (const name of ["Marin", "Cedar"]) {
+      await p.click('button:text("Play ' + name + '")');
+      await p.waitForSelector('button:text("Stop ' + name + '")');
+    }
+    await p.click("#compareVoices");
+    assert.equal(await p.isVisible("#samples"), false);
+    assert.equal(calls.length, 7);
     assert.deepEqual(errors, []);
     console.log(
       "Speech unlock, opt-in, alternating voices, offline replay and free fallback passed.",

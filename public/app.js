@@ -1,4 +1,4 @@
-import { voicePlayer, stopVoice } from "./voices.js";
+import { voicePlayer, stopVoice, sampleText } from "./voices.js";
 import {
   dialogue as original,
   cards as originalCards,
@@ -149,6 +149,7 @@ function stopAudio() {
   if (speaking && (!state.voiceMode || state.voiceMode === "device"))
     synth?.cancel();
   stopVoice();
+  openAI.resetSamples();
   speaking = false;
   if ($("#play")) {
     $("#play").innerHTML = icon("play");
@@ -160,6 +161,8 @@ function stopAudio() {
 }
 function play() {
   if (speaking) return stopAudio();
+  stopVoice();
+  openAI.resetSamples();
   if ($("#voices").value !== "device") {
     speaking = true;
     $("#play").innerHTML = icon("stop");
@@ -235,13 +238,23 @@ function listening() {
   <option value="marin">OpenAI · Marin</option>
   <option value="cedar">OpenAI · Cedar</option>
   </select></label>
-  <div id="aiVoice" hidden>
-  <p id="cost" class="hint">AI-generated speech sends Vietnamese dialogue to OpenAI. About 2.4¢ per minute of audio output plus other tokens. Saved replays are free.</p>
+  <button id="compareVoices" aria-expanded="false" aria-controls="samples">${icon("sound")} Preview voices</button>
+  <section id="samples" hidden>
+    <strong lang="vi">${sampleText}</strong>
+    <p class="hint">Each new AI sample uses OpenAI credits for one line. Saved replays are free.</p>
+    <div class="samplePair">
+      <button class="outline" data-sample="marin" disabled>Marin</button>
+      <button class="outline" data-sample="cedar" disabled>Cedar</button>
+    </div>
+    <p id="sampleStatus" class="hint" role="status"></p>
+  </section>
   <div id="voiceUnlock" hidden>
   <label>Coach password<input id="voicePassword" type="password" autocomplete="current-password"></label>
   <button class="outline" id="unlockSpeech">Unlock AI</button>
   <p class="hint">This also enables daily lessons on the dashboard unless turned off in Preferences.</p>
   </div>
+  <div id="aiVoice" hidden>
+  <p id="cost" class="hint">AI-generated speech sends Vietnamese dialogue to OpenAI. About 2.4¢ per minute of audio output plus other tokens. Saved replays are free.</p>
   <button class="outline" id="makeVoice" disabled>Checking audio…</button>
   <p id="voiceStatus" class="hint" role="status"></p>
   </div>
@@ -441,7 +454,13 @@ function render() {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
-  const { step, card, delay } = button.dataset;
+  const { step, card, delay, sample } = button.dataset;
+  if (sample) {
+    const playing = button.getAttribute("aria-pressed") === "true";
+    stopAudio();
+    if (!playing) openAI.preview(sample);
+    return;
+  }
   const i = state.step;
   if (step != null) return go(+step);
   if (card != null) {
@@ -462,7 +481,12 @@ document.addEventListener("click", (event) => {
       stopAudio();
       state.english = !state.english;
       break;
+    case "compareVoices":
+      stopAudio();
+      return openAI.toggleSamples();
     case "makeVoice":
+      stopAudio();
+      openAI.closeSamples();
       return openAI.prepare();
     case "unlockSpeech":
       return openAI.unlock();
@@ -515,6 +539,7 @@ document.addEventListener("change", ({ target }) => {
   if (target.tagName === "SELECT") {
     stopAudio();
     if (target.id === "voices") {
+      openAI.closeSamples();
       state.voiceMode = target.value;
       openAI.select(target.value);
       voiceStatus();
