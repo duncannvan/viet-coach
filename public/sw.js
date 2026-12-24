@@ -1,8 +1,9 @@
-const cacheName = "viet-coach-v3";
+const cacheName = "viet-coach-v4";
 const files = [
   "/",
   "/style.css",
   "/app.js",
+  "/voices.js",
   "/dashboard.js",
   "/dashboard.css",
   "/content.js",

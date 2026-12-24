@@ -176,3 +176,56 @@ test("Cloudflare aliases support readiness, unlock, session verification and API
     401,
   );
 });
+
+test("speech requires an unlocked session and sends only the selected line", async () => {
+  const env = setup();
+  const headers = await unlock(env);
+  const line = { text: "Chào bà ạ!", voice: "marin", draft: "private" };
+  const post = (h, data) =>
+    new Request(origin + "/api/speech", request("POST", h, data));
+  assert.equal((await generate(post({}, line), env)).status, 401);
+  assert.equal(
+    (await generate(post(headers, { ...line, voice: "other" }), env)).status,
+    400,
+  );
+  let payload;
+  class Socket extends EventTarget {
+    close() {}
+    accept() {
+      this.event({ type: "session.created" });
+    }
+    event(data) {
+      this.dispatchEvent(
+        new MessageEvent("message", { data: JSON.stringify(data) }),
+      );
+    }
+    send(data) {
+      payload = JSON.parse(data);
+      this.event({ type: "response.output_audio.delta", delta: "AAA=" });
+      this.event({ type: "response.done", response: { status: "completed" } });
+    }
+  }
+  const result = await generate(
+    post(headers, line),
+    env,
+    async (url, options) => {
+      assert.equal(options.headers.Authorization, "Bearer mock");
+      assert(url.startsWith("https://api.openai.com/v1/realtime?"));
+      return { webSocket: new Socket() };
+    },
+  );
+  assert.deepEqual(await result.json(), { chunks: ["AAA="] });
+  assert.equal(payload.response.audio.output.voice, "marin");
+  assert(payload.response.instructions.includes(line.text));
+  assert(!payload.response.instructions.includes(line.draft));
+  assert.equal(
+    (
+      await generate(
+        post(headers, line),
+        env,
+        async () => new Response(null, { status: 403 }),
+      )
+    ).status,
+    502,
+  );
+});
