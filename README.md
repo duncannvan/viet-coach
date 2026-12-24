@@ -1,16 +1,31 @@
 # Vietnamese Coach
 
-An iPhone-first static PWA with one original lesson, **Changing Weekend Plans**. Lan and Minh move a coffee date from Saturday afternoon to Sunday morning. Work through the five tabs in order or return to a particular exercise. The English switch adds translations to Vietnamese passages.
+An iPhone-first PWA for family conversations. Start with **Calling Grandma** or **Changing Weekend Plans**. The dashboard recommends a 10-minute lesson and counts due phrases across your device library. Use Preferences to change your level, goal, regional wording and main difficulty.
 
-## Run locally
+## What happens each day
 
-From the repository root, run `python3 -m http.server 3000 --bind 127.0.0.1 --directory public` and open http://127.0.0.1:3000. No build or runtime dependencies. Use an HTTPS deployment for iPhone testing. A LAN IP over plain HTTP will usually disable recording and service workers.
+Once AI is configured and unlocked, the first online dashboard visit of each local day requests one lesson automatically. The default topics rotate through family calls and focus on finding natural replies. Turn this off in Preferences before unlocking to practise manually. You can edit the proposed situation and generate a lesson at any time. The speaking exercise includes an optional opening phrase. The original weekend lesson retains its original prompts and storage key.
 
-## Cloudflare Workers Static Assets
+- Each browser storage area records its last attempt before making a request. An interrupted or failed request can be retried manually. Safari and Home Screen storage can be separate.
+- Five generation attempts per UTC day are available across the deployment, including manual attempts and upstream failures. A SQLite Durable Object stores only the day and count. This bounds requests, not dollars. Set OpenAI billing alerts and review your credit grants before enabling the feature.
+- Requests use the OpenAI Responses API with structured outputs and store disabled. The topic and four practice preferences go through the Worker to OpenAI. Avoid private details in topics. No recordings, written answers or history are submitted. AI wording and answer keys may contain mistakes.
+- Lessons, progress, settings and drafts are saved locally. After the app shell is cached, downloaded lessons work offline. Generation requires internet access. A static-only preview includes the dashboard and both built-in lessons, with generation disabled.
 
-The checked-in `wrangler.jsonc` configures an assets-only Worker named `vietnamese-coach` with compatibility date `2025-05-01` and assets directory `./public`. Serve at the origin root. No Worker script, KV, database, secrets or bindings are required.
+## Run on a Mac
 
-After merging to GitHub, open **Cloudflare dashboard → Workers & Pages → Create application → Import a repository** (also labeled **Connect to Git** in some dashboards). Select GitHub and authorize **duncannvan/viet-coach**. Choose Workers and configure the build as follows.
+With Node 22+ installed, open Terminal in this repository. Run `npx wrangler@4 dev --local` and open the localhost URL Wrangler prints. The Worker runs locally. A Cloudflare account is unnecessary for local development. For AI, create a gitignored file called `.dev.vars` in the project root using the two secret names below, one NAME="value" per line. Restart Wrangler after editing the file.
+
+For iPhone self-hosting, the Mac must stay awake and reachable when loading updates or generating lessons. Use a trusted HTTPS reverse proxy on your private network that preserves the public host and origin. Forward to the loopback server. A plain LAN HTTP URL lacks support for secure cookies, microphone access and service workers. Avoid exposing the development server directly to the internet.
+
+For a static-only test, run `python3 -m http.server 3000 --bind 127.0.0.1 --directory public` and open http://127.0.0.1:3000.
+
+## Cloudflare Workers hosting
+
+The checked-in `wrangler.jsonc` serves `public/` at the origin root and routes `/api/*` through `worker.js`. The first deployment creates the DailyLimit SQLite Durable Object. Both Workers and SQLite Durable Objects are available on the Free plan, subject to usage limits. OpenAI billing is separate.
+
+For a manual deployment run `npx wrangler@4 login` and `npx wrangler@4 deploy` from the project root. For automatic deployment after merging the feature branch, use these settings.
+
+After merging to GitHub, open **Cloudflare dashboard → Workers & Pages → Create application → GitHub**. Authorize **duncannvan/viet-coach**. Choose Workers and configure the build as follows.
 
 | Setting | Value |
 | --- | --- |
@@ -20,10 +35,21 @@ After merging to GitHub, open **Cloudflare dashboard → Workers & Pages → Cre
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
 | Builds for non-production branches | Off |
-| Environment variables and secrets | None |
+| Build variables and secrets | None. Add runtime secrets after deployment. |
 | Build system | Default Workers Builds settings |
 
-Select **Save and Deploy**. Under **Settings → Domains & Routes**, keep the workers.dev route enabled. Open the HTTPS URL shown after deployment, typically `https://vietnamese-coach.<your-subdomain>.workers.dev/`. For a manual deployment from the repo root, use `npx wrangler login` followed by `npx wrangler deploy`. Deployment requires the owner's Cloudflare account. Learners need no account.
+Deploy the Worker. Under **Settings → Domains & Routes**, keep the workers.dev route enabled. Open the HTTPS URL shown after deployment, typically `https://vietnamese-coach.<your-subdomain>.workers.dev/`.
+
+### Enable AI privately
+
+In **Workers & Pages → vietnamese-coach → Settings → Variables and Secrets**, select **Add**, choose type **Secret**, and enter each name and value. Use **Add variable** for the second secret, then **Deploy**. Alternatively run `npx wrangler@4 secret put OPENAI_API_KEY` and `npx wrangler@4 secret put COACH_PASSWORD`, entering each at its prompt.
+
+| Secret | Value |
+| --- | --- |
+| OPENAI_API_KEY | A project key from https://platform.openai.com/api-keys for your API organization |
+| COACH_PASSWORD | A separate random ASCII password of at least 16 characters from a password manager |
+
+Keep both out of Git, chat and build variables. Only enter the coach password in the app. Never enter the API key in Vietnamese Coach or client code. Check [credit grants](https://platform.openai.com/settings/organization/billing/credit-grants) in your linked organization. Use a dedicated project key restricted to creating Responses (POST /v1/responses), and set a monthly key limit if available. The optional Worker variable `OPENAI_MODEL` defaults to `gpt-4.1-mini` and must support Responses structured outputs. The session uses a Secure, HttpOnly, SameSite cookie valid for 30 days. Lock this device in Preferences to clear the cookie. Rotate the coach password to invalidate all existing sessions. The lesson shell remains public.
 
 Increment the cache version in `public/sw.js` whenever shipping changed assets. After an update, close all open app tabs and Home Screen instances and reopen online so the new worker can activate.
 
@@ -31,13 +57,13 @@ Increment the cache version in `public/sw.js` whenever shipping changed assets. 
 
 - There is no bundled recording. Listening uses local synthetic Vietnamese speech exposed by the browser. Voice quality and availability vary. Try **Settings → Accessibility → Spoken Content → Voices** (called **Read & Speak** on some iOS versions), download a Vietnamese voice if offered, then reopen the app. Use the transcript after the question if speech is unavailable.
 - Recording uses the browser's default MediaRecorder format. The current take stays in memory for replay. A successful retry replaces it and reloading discards it. If permission is denied, practise aloud and use the same self-check. There is no automatic speech evaluation.
-- Writing feedback looks for Sunday, nine, morning and Mây. It accepts several word orders and time formats. It cannot assess negation, grammar or the full meaning. Compare with the model and revise.
+- Writing feedback checks lesson-specific words and variants. The weekend lesson looks for Sunday, nine, morning and Mây. It accepts several word orders and time formats. It cannot assess negation, grammar or the full meaning. Compare with the model and revise.
 - The draft, latest checked text and feedback, lesson progress, settings and saved phrases live in localStorage. Reviews start on the next local calendar day. After revealing the model, choose one or three days until the next review. There are no background notifications.
 - No app data is uploaded. The host receives ordinary static file requests. Clearing website data, storage eviction or private browsing can erase progress. Safari and the installed app may have separate storage. Use one consistently.
 
 ## Automated checks
 
-Use Node 22+ and run `npm test` for writing and calendar checks. For the browser suite, start the local server above, install the test runner with `npm install --no-save --package-lock=false playwright`, then run `npm run test:browser` with Chromium at `/usr/bin/chromium` or set `CHROME` to its executable path. Playwright uses fake microphone input, simulated speech and dates, and offline mode. Test dependencies are outside the served directory.
+Use Node 22+ and run `npm test` for writing, calendar, session, quota handling and simulated OpenAI response checks. For the browser suite, start the local server above, install the test runner with `npm install --no-save --package-lock=false playwright`, then run `npm run test:browser` with Chromium at `/usr/bin/chromium` or set `CHROME` to its executable path. Playwright uses fake microphone input, simulated speech, generated lesson responses and dates, and offline mode. Test dependencies are outside the served directory.
 
 ## iPhone checklist
 
@@ -46,3 +72,5 @@ Use Node 22+ and run `npm test` for writing and calendar checks. For the browser
 3. Allow microphone access. Record, replay and retry. Deny access in site settings and confirm the spoken self-check remains usable.
 4. Write a message missing the café, check, revise and recheck. Save a phrase, finish and relaunch. Verify the draft and feedback persist.
 5. After loading online, relaunch in airplane mode. On the next local day, open **Saved**, attempt the prompt before revealing, reschedule and relaunch to verify the new date.
+
+6. On a configured deployment, unlock with the coach password and confirm one new lesson appears. Reload and check it stays at one. Practise the speaking starter, then try a manual topic, switch off daily lessons and test Lock AI.

@@ -1,4 +1,10 @@
-import { dialogue, cards, feedback, dayKey, due } from "./lesson.js";
+import {
+  dialogue as original,
+  cards as originalCards,
+  feedback,
+  dayKey,
+  due,
+} from "./lesson.js";
 
 const $ = (selector) => document.querySelector(selector);
 const steps = ["Listening", "Reading", "Speaking", "Writing", "Review"];
@@ -18,7 +24,30 @@ const paths = {
 };
 const icon = (name) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="${["play", "stop"].includes(name) ? "currentColor" : "none"}"><path d="${paths[name]}"/></svg>`;
-const key = "viet-coach.1";
+import { lessons, progressKey } from "./library.js";
+import { checkDetails } from "./content.js";
+const params = new URLSearchParams(location.search);
+const lesson = lessons().find((item) => item.id === params.get("lesson"));
+if (!lesson) {
+  location.replace("/");
+  throw Error("Lesson unavailable on this device");
+}
+const data = lesson.data;
+const key = progressKey(lesson.id);
+const dialogue = data
+  ? data.dialogue.map((line) => [line.speaker, line.vi, line.en])
+  : original;
+const cards = data
+  ? data.phrases.map((p) => [p.recallPrompt, p.example.vi, p.example.en])
+  : originalCards;
+if (data) {
+  $("small").textContent =
+    lesson.id === "family" ? "Family practice" : "AI lesson";
+  $("h1").textContent = lesson.title;
+  $(".hero").classList.add("custom");
+  document.title = lesson.title + " · Vietnamese Coach";
+}
+
 const state = {
   step: 0,
   answers: {},
@@ -35,6 +64,7 @@ try {
 }
 function save() {
   try {
+    state.updated = Date.now();
     localStorage.setItem(key, JSON.stringify(state));
   } catch {
     $("#warning").hidden = false;
@@ -50,24 +80,35 @@ const transcript = () =>
         `<p><b>${speaker}</b> <span lang="vi">${line}</span>${en(translation)}</p>`,
     )
     .join("");
-const questions = [
-  [
-    "Why do they change their plans?",
-    ["Lan is going out of town.", "Minh has to work.", "The café is closed."],
-    1,
-    "Minh says “mình phải đi làm” (I have to work).",
-  ],
-  [
-    "What’s the new plan?",
-    [
-      "Sunday at 9 am at Mây Café.",
-      "Saturday afternoon at Mây Café.",
-      "Sunday at 10 am at the park.",
-    ],
-    0,
-    "They move coffee to Sunday at nine in the morning.",
-  ],
-];
+const questions = data
+  ? [data.listening, data.reading].map((q) => [
+      q.prompt,
+      q.choices,
+      q.correct,
+      q.explanation,
+    ])
+  : [
+      [
+        "Why do they change their plans?",
+        [
+          "Lan is going out of town.",
+          "Minh has to work.",
+          "The café is closed.",
+        ],
+        1,
+        "Minh says “mình phải đi làm” (I have to work).",
+      ],
+      [
+        "What’s the new plan?",
+        [
+          "Sunday at 9 am at Mây Café.",
+          "Saturday afternoon at Mây Café.",
+          "Sunday at 10 am at the park.",
+        ],
+        0,
+        "They move coffee to Sunday at nine in the morning.",
+      ],
+    ];
 function question(i) {
   const [title, choices, correct, note] = questions[i];
   const done = state.checked[i];
@@ -144,7 +185,9 @@ function play() {
     };
     document
       .querySelectorAll(".wave i")
-      .forEach((el, i) => el.classList.toggle("lit", i < (n + 1) * 24));
+      .forEach((el, i) =>
+        el.classList.toggle("lit", i < ((n + 1) * 96) / dialogue.length),
+      );
     clearTimeout(timer);
     timer = setTimeout(u.onerror, 25000);
     synth.speak(u);
@@ -158,7 +201,7 @@ function listening() {
     (_, i) =>
       `<i style="height:${Math.round(5 + 32 * Math.abs(Math.sin(i * 2.2) * Math.sin(0.245 * i)))}px"></i>`,
   ).join("");
-  return `<p>Listen to Lan and Minh, then answer the question.</p>
+  return `<p>Listen to the conversation, then answer the question.</p>
   <div class="player"><button id="play" aria-label="Play dialogue">${icon("play")}</button>
   <div class="track"><div class="wave">${bars}</div><div class="meta">${icon("sound")} Synthetic voice</div></div>
   <select aria-label="Playback speed">${[0.75, 1, 1.25].map((n) => `<option value="${n}" ${state.speed == n ? "selected" : ""}>${n}×</option>`).join("")}</select></div>
@@ -167,6 +210,9 @@ function listening() {
   ${!state.checked[0] ? "<details><summary>Use transcript instead</summary>" + transcript() + "</details>" : ""}`;
 }
 function reading() {
+  if (data)
+    return `<h3>Dialogue</h3>${transcript()}<div class="box"><strong>Text message</strong><p lang="vi">${data.message.vi}</p>${en(data.message.en)}</div><p class="hint">${data.usage}</p>${question(1)}`;
+
   return `<h3>Dialogue</h3>${transcript()}<div class="box"><strong>Lan · Text message</strong>
   <p lang="vi">Vậy hẹn Minh lúc 9 giờ sáng Chủ nhật ở quán Mây nhé. Mình sẽ đến sớm để giữ chỗ.</p>
   ${en("See you at Mây Café at 9 on Sunday morning. I’ll come early to save us a seat.")}</div>
@@ -227,16 +273,21 @@ async function record() {
 function speakingView() {
   const available =
     navigator.mediaDevices?.getUserMedia && window.MediaRecorder;
-  return `<p>Lan has a last-minute question. Reply aloud in Vietnamese.</p>
+  const prompt = data
+    ? `<p>Reply aloud in Vietnamese.</p><div class="box" lang="vi">${data.followUp.vi}</div>${en(data.followUp.en)}<p>${data.speakPrompt}</p>`
+    : `<p>Lan has a last-minute question. Reply aloud in Vietnamese.</p>
   <div class="box" lang="vi">Nếu quán Mây đông quá thì mình gặp nhau ở đâu? Vẫn gặp lúc chín giờ chứ?</div>
   ${en("If Mây Café is too crowded, where should we meet? Are we still meeting at nine?")}
   <p>Suggest another place and confirm the day and time.</p>
+`;
+  return `${prompt}
+  ${data ? `<details><summary>Need help starting?</summary><p lang="vi">${data.starter.vi}</p>${en(data.starter.en)}</details>` : ""}
   ${available ? `<button id="record" class="outline">${icon("Speaking")} ${recorder ? "Stop recording" : clip ? "Record again" : "Record reply"}</button>` : ""}
   ${!available || recordingError ? `<p class="issue">${recordingError || "Recording unavailable. Use Safari over HTTPS or practise aloud."}</p>` : ""}
   ${clip ? `<audio controls src="${clip}"></audio>` : ""}
   <p class="hint">Audio stays on this device until you retry or reload.</p>
-  <details><summary>Model response</summary><p lang="vi">Nếu quán đông quá thì mình gặp ở công viên đối diện nhé. Vẫn chín giờ sáng Chủ nhật.</p>${en("Let’s meet at the park opposite if the café is too crowded. Still nine on Sunday morning.")}</details>
-  <h3>Did I mention…</h3>${["An alternative meeting place", "Sunday morning", "Nine o’clock"].map((item, i) => `<label class="option"><input type="checkbox" value="${i}" ${state.checks[i] ? "checked" : ""}>${item}</label>`).join("")}
+  <details><summary>Model response</summary><p lang="vi">${data ? data.speakModel.vi + en(data.speakModel.en) : `Nếu quán đông quá thì mình gặp ở công viên đối diện nhé. Vẫn chín giờ sáng Chủ nhật.${en("Let’s meet at the park opposite if the café is too crowded. Still nine on Sunday morning.")}`}</p></details>
+  <h3>Did I mention…</h3>${(data?.checklist || ["An alternative meeting place", "Sunday morning", "Nine o’clock"]).map((item, i) => `<label class="option"><input type="checkbox" value="${i}" ${state.checks[i] ? "checked" : ""}>${item}</label>`).join("")}
   ${next("Continue to Writing")}`;
 }
 function notes() {
@@ -247,27 +298,31 @@ function notes() {
   );
 }
 function writing() {
-  return `<p>There’s a table at Mây after all. Text Lan in Vietnamese to confirm the day, time and café.</p>
-  <textarea rows="4" lang="vi" placeholder="Viết tin nhắn…" aria-label="Your text to Lan"></textarea>
+  return `<p>${data?.writePrompt || "There’s a table at Mây after all. Text Lan in Vietnamese to confirm the day, time and café."}</p>
+  <textarea rows="4" lang="vi" placeholder="Viết tin nhắn…" aria-label="Your message"></textarea>
   <button id="compare" class="outline" ${state.draft.trim() ? "" : "disabled"}>Check details</button>
   <div id="results" role="status">${
     state.notes && state.last === state.draft
       ? `<h3>Details in your text</h3>${notes()}
   <p class="hint">This checks keywords only. Compare the meaning and wording yourself, then edit above and check again.</p>
-  <div class="box"><b>Model answer</b><p lang="vi">Lan ơi, hẹn gặp bạn lúc chín giờ sáng Chủ nhật ở quán Mây nhé!</p>${en("Lan, see you at Mây Café at nine on Sunday morning!")}</div>${next("Continue to Review")}`
+  <div class="box"><b>Model answer</b><p lang="vi">${data?.writeModel.vi || "Lan ơi, hẹn gặp bạn lúc chín giờ sáng Chủ nhật ở quán Mây nhé!"}</p>${en(data?.writeModel.en || "Lan, see you at Mây Café at nine on Sunday morning!")}</div>${next("Continue to Review")}`
       : ""
   }</div>`;
 }
-const phrases = [
-  dialogue[1][1].split(". ")[1],
-  dialogue[2][1].split(". ")[1],
-  "Hẹn gặp bạn ở đó nhé!",
-];
-const meanings = [
-  "Could we move it to Sunday morning?",
-  "Nine at Mây Café?",
-  "See you there!",
-];
+const phrases = data
+  ? data.phrases.map((p) => p.vi)
+  : [
+      dialogue[1][1].split(". ")[1],
+      dialogue[2][1].split(". ")[1],
+      "Hẹn gặp bạn ở đó nhé!",
+    ];
+const meanings = data
+  ? data.phrases.map((p) => p.en)
+  : [
+      "Could we move it to Sunday morning?",
+      "Nine at Mây Café?",
+      "See you there!",
+    ];
 let revealed = false;
 function review() {
   const id = due(state.schedule)[0];
@@ -295,14 +350,14 @@ function review() {
     ${state.notes ? `<details><summary>Last writing feedback</summary>${notes()}</details>` : ""}
     ${next(state.finished ? "Back to Listening" : "Finish lesson")}`;
 }
-let library = false;
+let library = params.has("review") && due(state.schedule).length > 0;
 function savedView() {
   const ids = Object.keys(state.schedule);
   if (due(state.schedule).length) return review();
   return `<p>${ids.length ? "Your phrase collection" : "No phrases saved yet. Choose phrases in Review."}</p>
   ${ids.map((i) => `<div class="box" lang="vi">${phrases[i]}${en(meanings[i])}<div class="hint">Next review · ${state.schedule[i]}</div></div>`).join("")}
   ${state.notes ? `<h3>Last writing feedback</h3><p id="last"></p>${notes()}` : ""}
-  <button id="manage" class="outline">Manage phrases</button>${next("Return to lesson")}`;
+  <button id="manage" class="outline">Manage phrases</button>${next(params.has("review") ? "Back to dashboard" : "Return to lesson")}`;
 }
 function go(step, collection = false) {
   stopAudio();
@@ -370,12 +425,15 @@ document.addEventListener("click", (event) => {
       break;
     case "compare":
       state.last = state.draft;
-      state.notes = feedback(state.last);
+      state.notes = data
+        ? checkDetails(data.details, state.last)
+        : feedback(state.last);
       break;
     case "reveal":
       revealed = true;
       break;
     case "next":
+      if (library && params.has("review")) return location.assign("/");
       if (library) return go(i);
       if (i === 4) {
         if (!state.finished) {
@@ -383,7 +441,7 @@ document.addEventListener("click", (event) => {
           save();
           $("article").innerHTML =
             "<h2>Lesson complete</h2><p>Your progress is saved on this device. Check Saved for upcoming reviews.</p>" +
-            next("Back to Listening");
+            '<a class="homeLink" href="/">Back to dashboard →</a>';
           return;
         }
         return go(0);
@@ -434,11 +492,5 @@ document.addEventListener("visibilitychange", () => {
     stopAudio();
   } else refreshDay();
 });
+save();
 render();
-if ("serviceWorker" in navigator)
-  navigator.serviceWorker.register("/sw.js").catch(() => {
-    const alert = $("#warning");
-    alert.textContent =
-      (alert.hidden ? "" : alert.textContent) + " Offline mode unavailable.";
-    alert.hidden = false;
-  });

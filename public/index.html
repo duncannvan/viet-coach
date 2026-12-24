@@ -10,12 +10,12 @@
   <link rel="apple-touch-icon" href="/apple.png" />
   <link rel="icon" href="/icon.png" />
   <link rel="stylesheet" href="/style.css" />
-  <title>Vietnamese Coach</title>
+  <link rel="stylesheet" href="/dashboard.css" /><title>Vietnamese Coach</title>
   <header>
     <div>
-      <img src="icon.png" width="36" alt="" />Vietnamese Coach<button
-        id="saved"
-      ></button>
+      <a href="/" class="brand" aria-label="Vietnamese Coach dashboard"
+        ><img src="icon.png" width="36" alt="" />Vietnamese Coach</a
+      ><button id="saved"></button>
     </div>
   </header>
   <main>
@@ -29,5 +29,15 @@
     </p>
     <article></article>
   </main>
-  <script type="module" src="/app.js"></script>
+  <script type="module">
+    if (new URLSearchParams(location.search).has("lesson"))
+      await import("/app.js");
+    else await import("/dashboard.js");
+    if ("serviceWorker" in navigator)
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        const notice = document.createElement("p");
+        notice.textContent = "Offline mode unavailable.";
+        document.querySelector("main").prepend(notice);
+      });
+  </script>
 </html>
