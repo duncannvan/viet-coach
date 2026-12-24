@@ -115,3 +115,64 @@ test("strict schema, private field filtering, response validation and quota", as
     !validLesson({ ...family, listening: { ...family.listening, correct: 3 } }),
   );
 });
+
+test("Cloudflare aliases support readiness, unlock, session verification and API requests", async () => {
+  const env = {
+    VIET_COACH_PASSWORD: password,
+    OPEN_AI: "alias-key",
+    LIMIT: setup().LIMIT,
+  };
+  const status = async (config) =>
+    (await generate(request("GET"), config)).json();
+  assert.deepEqual(await status(env), { ready: true, unlocked: false });
+  assert.equal(
+    (await status({ ...env, VIET_COACH_PASSWORD: "a".repeat(16) })).ready,
+    true,
+  );
+  assert.equal(
+    (await status({ ...env, VIET_COACH_PASSWORD: "a".repeat(15) })).ready,
+    false,
+  );
+  assert.equal((await status({ ...env, LIMIT: undefined })).ready, false);
+  const headers = await unlock(env);
+  assert.equal(
+    (await (await generate(request("GET", headers), env)).json()).unlocked,
+    true,
+  );
+  let auth;
+  const send = async (_, options) => {
+    auth = options.headers.Authorization;
+    return Response.json({
+      status: "completed",
+      output: [
+        { content: [{ type: "output_text", text: JSON.stringify(family) }] },
+      ],
+    });
+  };
+  assert.equal(
+    (await generate(request("POST", headers), env, send)).status,
+    200,
+  );
+  assert.equal(auth, "Bearer alias-key");
+  assert.equal(
+    (
+      await generate(
+        request("POST", headers),
+        { ...env, OPENAI_API_KEY: "preferred" },
+        send,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(auth, "Bearer preferred");
+  assert.equal(
+    (
+      await generate(
+        request("POST", headers),
+        { ...env, COACH_PASSWORD: "different-password" },
+        send,
+      )
+    ).status,
+    401,
+  );
+});
