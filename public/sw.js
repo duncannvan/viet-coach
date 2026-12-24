@@ -1,4 +1,4 @@
-const cacheName = "viet-coach-v4";
+const cacheName = "viet-coach-v5";
 const files = [
   "/",
   "/style.css",

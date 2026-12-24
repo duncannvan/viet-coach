@@ -1,3 +1,4 @@
+export const sampleText = "Bà ơi, dạo này bà khỏe không ạ?";
 const cacheName = "coach-audio-v1";
 const presets = {
   duet: ["marin", "cedar"],
@@ -42,11 +43,80 @@ export function voicePlayer(dialogue) {
     temporary = false,
     version = 0;
   const ui = (id) => document.getElementById(id);
+  let previewLines = [];
+  const samplesOpen = () => ui("samples") && !ui("samples").hidden;
   const status = (message) => {
-    if (ui("voiceStatus")) ui("voiceStatus").textContent = message;
+    const target = ui(samplesOpen() ? "sampleStatus" : "voiceStatus");
+    if (target) target.textContent = message;
   };
+  function resetSamples(playing) {
+    for (const line of previewLines) {
+      const button = document.querySelector(
+        '[data-sample="' + line.voice + '"]',
+      );
+      if (!button) continue;
+      const active = playing === line.voice;
+      button.disabled = busy;
+      button.setAttribute("aria-pressed", String(active));
+      const label = active
+        ? "Stop"
+        : memory.has(line.key)
+          ? "Play"
+          : "Generate";
+      button.textContent =
+        label + " " + (line.voice === "marin" ? "Marin" : "Cedar");
+    }
+  }
+  function closeSamples() {
+    ui("samples").hidden = true;
+    ui("compareVoices").setAttribute("aria-expanded", "false");
+    ui("voiceUnlock").hidden = true;
+  }
+  async function toggleSamples() {
+    if (samplesOpen()) return closeSamples();
+    ui("compareVoices").setAttribute("aria-expanded", "true");
+    ui("samples").hidden = false;
+    ui("voiceUnlock").hidden = true;
+    status("Checking saved samples…");
+    previewLines = await Promise.all(
+      ["marin", "cedar"].map((voice) => loadLine(sampleText, voice)),
+    );
+    if (!samplesOpen()) return;
+    resetSamples();
+    status("");
+  }
+  async function preview(voice) {
+    const line = previewLines.find((l) => l.voice === voice);
+    if (!line || busy) return;
+    const token = playback;
+    if (!memory.has(line.key)) await prepare([line]);
+    if (!memory.has(line.key) || token !== playback || !samplesOpen()) return;
+    status(temporary ? "Available for this visit." : "Saved on this device.");
+    resetSamples(voice);
+    play(
+      1,
+      () => {
+        stopVoice();
+        resetSamples();
+      },
+      () => {
+        stopVoice();
+        resetSamples();
+        status("Tap Play to hear the saved sample.");
+      },
+      () => {},
+      [line],
+    );
+  }
   function update() {
     if (!ui("makeVoice")) return;
+    ui("compareVoices").disabled = busy;
+    ui("voices").disabled = busy;
+    resetSamples();
+    if (ui("voices").value === "device") {
+      ui("play").disabled = busy;
+      return;
+    }
     const missing = lines.filter((line) => !memory.has(line.key)).length;
     ui("play").disabled = !!missing || busy;
     ui("makeVoice").hidden = !missing;
@@ -56,14 +126,35 @@ export function voicePlayer(dialogue) {
       : `Generate ${missing} line${missing === 1 ? "" : "s"} · Uses credits`;
     ui("voices").disabled = busy;
     ui("cost").hidden = !missing;
-    if (!missing)
+    if (!missing && !samplesOpen())
       status(
         temporary
           ? "Ready for this visit. Offline storage unavailable."
           : "Saved on this device. Replay at no extra cost.",
       );
   }
+  async function loadLine(text, voice) {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(voice + ":" + text),
+    );
+    const key =
+      "/voice-cache/" +
+      Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, "0"),
+      ).join("");
+    if (!memory.has(key)) {
+      try {
+        const saved = await (await caches.open(cacheName)).match(key);
+        if (saved) memory.set(key, new Uint8Array(await saved.arrayBuffer()));
+      } catch {
+        temporary = true;
+      }
+    }
+    return { text, voice, key };
+  }
   async function select(mode) {
+    ui("compareVoices").disabled = busy;
     const token = ++version;
     const active = Object.hasOwn(presets, mode);
     ui("aiVoice").hidden = !active;
@@ -77,44 +168,23 @@ export function voicePlayer(dialogue) {
     status("Checking saved audio…");
     const voices = presets[mode];
     const prepared = await Promise.all(
-      dialogue.map(async ([, text], i) => {
-        const voice = voices[i % voices.length];
-        const digest = await crypto.subtle.digest(
-          "SHA-256",
-          new TextEncoder().encode(voice + ":" + text),
-        );
-        const key =
-          "/voice-cache/" +
-          Array.from(new Uint8Array(digest), (b) =>
-            b.toString(16).padStart(2, "0"),
-          ).join("");
-        if (!memory.has(key)) {
-          try {
-            const saved = await (await caches.open(cacheName)).match(key);
-            if (saved)
-              memory.set(key, new Uint8Array(await saved.arrayBuffer()));
-          } catch {
-            temporary = true;
-          }
-        }
-        return { text, voice, key };
-      }),
+      dialogue.map(([, text], i) => loadLine(text, voices[i % voices.length])),
     );
     if (token !== version || !ui("makeVoice")) return;
     lines = prepared;
     status("");
     update();
   }
-  async function prepare() {
+  async function prepare(batch = lines) {
     if (busy) return;
     if (!navigator.onLine)
       return status("Go online to generate new audio or choose Device.");
     busy = true;
     update();
     try {
-      for (const [i, line] of lines.entries()) {
+      for (const [i, line] of batch.entries()) {
         if (memory.has(line.key)) continue;
-        status(`Generating line ${i + 1} of ${lines.length}…`);
+        status(`Generating line ${i + 1} of ${batch.length}…`);
         const response = await fetch("/api/speech", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -122,7 +192,7 @@ export function voicePlayer(dialogue) {
           signal: AbortSignal.timeout(60000),
         });
         if (response.status === 401) {
-          ui("voiceUnlock").hidden = false;
+          if (ui("voiceUnlock")) ui("voiceUnlock").hidden = false;
           status("Enter your coach password, then tap Generate again.");
           return;
         }
@@ -167,12 +237,12 @@ export function voicePlayer(dialogue) {
       field.value = "";
     }
   }
-  function play(rate, onEnd, onError, onProgress) {
+  function play(rate, onEnd, onError, onProgress, batch = lines) {
     const token = ++playback;
     const parts = [];
     const ends = [];
     let duration = 0;
-    for (const line of lines) {
+    for (const line of batch) {
       const pcm = memory.get(line.key);
       if (!pcm) return onError();
       parts.push(pcm, new Uint8Array(14400));
@@ -193,5 +263,14 @@ export function voicePlayer(dialogue) {
       if (token === playback) onError();
     });
   }
-  return { select, prepare, unlock, play };
+  return {
+    select,
+    prepare,
+    unlock,
+    play,
+    preview,
+    resetSamples,
+    toggleSamples,
+    closeSamples,
+  };
 }
