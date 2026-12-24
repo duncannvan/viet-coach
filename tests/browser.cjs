@@ -14,7 +14,7 @@ const assert = require("node:assert/strict");
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("http://127.0.0.1:3000");
+    await page.goto("http://127.0.0.1:3000/?lesson=1");
     await page.waitForSelector("#play");
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     for (const width of [1200, 390, 320]) {

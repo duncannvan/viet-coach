@@ -1,0 +1,285 @@
+a {
+  color: var(--green);
+  text-decoration: none;
+}
+.brand,
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #133f35;
+}
+.homeLink {
+  padding: 12px 0;
+  font-weight: 600;
+}
+#preferences {
+  margin-left: auto;
+  border-radius: 26px;
+}
+#preferences svg {
+  width: 18px;
+}
+#greeting {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 18px;
+}
+#greeting h2 {
+  font-size: 30px;
+  letter-spacing: -1.1px;
+}
+#date,
+#completed,
+.recap div div,
+#lessons div div {
+  color: #61726c;
+  font-size: 14px;
+  font-weight: 400;
+}
+.today,
+.custom {
+  height: auto;
+  min-height: 220px;
+  background-size: auto 100%;
+}
+.today h1,
+.custom h1 {
+  max-width: 52%;
+  overflow-wrap: anywhere;
+  line-height: 1.03;
+}
+.custom h1,
+.today h1.long {
+  font-size: 38px;
+}
+#start {
+  display: inline-flex;
+  gap: 12px;
+  width: fit-content;
+  align-items: center;
+  border-radius: 13px;
+  font-size: 15px;
+  font-weight: bold;
+  padding: 11px 18px;
+}
+.recap,
+#lessons a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+}
+.recap {
+  margin: 16px 0 26px;
+  background: #e4f2e9;
+}
+.recap a {
+  margin-left: auto;
+  font-weight: 600;
+  padding: 10px;
+}
+.emblem {
+  background: #fff;
+  display: grid;
+  place-items: center;
+  color: var(--green);
+  border-radius: 14px;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+.columns {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: 1.07fr 1fr;
+  align-items: start;
+}
+.columns article {
+  padding: 24px;
+}
+.columns h2 {
+  font-size: 22px;
+}
+.columns h2 svg {
+  width: 23px;
+  height: 23px;
+}
+#focus {
+  font-size: 14px;
+  margin: 8px 0 18px;
+}
+.shelf {
+  padding-top: 10px;
+}
+.shelf .row {
+  margin-bottom: 14px;
+}
+#lessons a {
+  background: #fff;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#lessons a > svg {
+  margin-left: auto;
+  width: 17px;
+}
+#lessons .emblem {
+  background: #e7f4ee;
+}
+#lessons a:nth-child(even) .emblem {
+  background: #fff0d9;
+  color: #99502e;
+}
+.generator label,
+dialog label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.generator .primary {
+  margin: 0;
+}
+.generator textarea {
+  resize: vertical;
+  padding: 12px;
+  margin: 7px 0 13px;
+}
+.generator button:disabled {
+  cursor: default;
+}
+#status {
+  font-size: 14px;
+  margin-top: 12px;
+  color: #90552b;
+}
+#privacy {
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+dialog {
+  color: inherit;
+  border: none;
+  border-radius: 20px;
+  width: min(440px, 94%);
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #102d2980;
+}
+dialog select,
+#password {
+  width: 100%;
+  height: 46px;
+  padding: 8px;
+  margin: 4px 0 12px;
+  font-size: 16px;
+  border: 1px solid #ccd9d1;
+  border-radius: 10px;
+}
+#unlock {
+  margin-top: 12px;
+}
+@media (max-width: 840px) {
+  .today,
+  .custom {
+    min-height: 26vw;
+    background-size: auto 100%;
+  }
+}
+@media (max-width: 720px) {
+  .columns {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  #preferences span {
+    display: none;
+  }
+  #preferences {
+    padding: 10px 12px;
+  }
+  #greeting {
+    margin-bottom: 12px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #greeting h2 {
+    font-size: 24px;
+  }
+  .today,
+  .custom {
+    min-height: 158px;
+    background-position:
+      center,
+      right -30px center;
+    background-size:
+      100% 100%,
+      auto 100%;
+    background-image:
+      linear-gradient(90deg, #fff0d5 0%, #fff0d5ed 38%, transparent 71%),
+      url(bay.svg);
+  }
+  .today h1,
+  .custom h1 {
+    font-size: clamp(27px, 7vw, 36px);
+    line-height: 1.05;
+    max-width: 60%;
+  }
+  .today h1.long,
+  .custom h1 {
+    font-size: 25px;
+  }
+  #start {
+    margin-top: 14px;
+    padding: 10px 13px;
+    font-size: 14px;
+  }
+  .recap,
+  #lessons a {
+    padding: 14px;
+    gap: 10px;
+    border-radius: 15px;
+  }
+  .recap {
+    margin: 12px 0 18px;
+  }
+  .recap a {
+    padding: 6px;
+  }
+  .columns article {
+    padding: 17px;
+  }
+  .emblem {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+  #date,
+  #completed,
+  .recap div div,
+  #lessons div div {
+    font-size: 13px;
+  }
+  .columns h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 660px) {
+  .today small {
+    letter-spacing: 1px;
+  }
+  .today,
+  .custom {
+    background-image:
+      linear-gradient(
+        90deg,
+        #fff0d5 0%,
+        #fff0d5f0 42%,
+        #fff0d590 56%,
+        transparent 72%
+      ),
+      url(bay.svg);
+  }
+}
